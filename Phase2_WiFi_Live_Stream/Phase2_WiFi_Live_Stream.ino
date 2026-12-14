@@ -26,8 +26,10 @@ static void handleRoot()
     "<meta name='viewport' content='width=device-width, initial-scale=1'>"
     "<title>ESP32-CAM Canli Yayin</title></head><body>"
     "<h1>ESP32-CAM Canli Yayin</h1>"
-    "<p><img src='/stream' style='max-width:100%;height:auto;'></p>"
-    "<p><a href='/capture'>Fotograf Cek</a></p>"
+    "<p><a href='/stream'>Canli yayini ac</a></p>"
+    "<p><a href='/capture'>Fotograf cek</a></p>"
+    "<p>Not: Canli yayin acikken tek istemci islendigi icin diger "
+    "istekler yayin kapanana kadar bekler.</p>"
     "</body></html>";
 
   server.send(200, "text/html", html);
