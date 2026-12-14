@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "esp_camera.h"
 #include <WiFi.h>
+#include <WebServer.h>
 
 // ===========================
 // Select camera model in board_config.h
@@ -16,12 +17,88 @@ const char *password = "*********";
 void startCameraServer();
 void setupLedFlash();
 
+WebServer server(80);
+
+static void handleRoot()
+{
+  String html =
+    "<!DOCTYPE html><html><head><meta charset='utf-8'>"
+    "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+    "<title>ESP32-CAM Canli Yayin</title></head><body>"
+    "<h1>ESP32-CAM Canli Yayin</h1>"
+    "<p><img src='/stream' style='max-width:100%;height:auto;'></p>"
+    "<p><a href='/capture'>Fotograf Cek</a></p>"
+    "</body></html>";
+
+  server.send(200, "text/html", html);
+}
+
+static void handleCapture()
+{
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (!fb)
+  {
+    server.send(500, "text/plain", "Kamera goruntusu alinamadi");
+    return;
+  }
+
+  server.send(200, "image/jpeg", fb->buf, fb->len);
+  esp_camera_fb_return(fb);
+}
+
+static void handleStream()
+{
+  WiFiClient client = server.client();
+  if (!client)
+  {
+    return;
+  }
+
+  client.setNoDelay(true);
+  client.println("HTTP/1.1 200 OK");
+  client.println("Content-Type: multipart/x-mixed-replace; boundary=frame");
+  client.println("Connection: close");
+  client.println();
+
+  while (client.connected())
+  {
+    camera_fb_t *fb = esp_camera_fb_get();
+    if (!fb)
+    {
+      break;
+    }
+
+    client.printf("--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n", fb->len);
+    client.write(fb->buf, fb->len);
+    client.print("\r\n");
+    esp_camera_fb_return(fb);
+
+    delay(1);
+  }
+}
+
+void startCameraServer()
+{
+  server.on("/", HTTP_GET, handleRoot);
+  server.on("/stream", HTTP_GET, handleStream);
+  server.on("/capture", HTTP_GET, handleCapture);
+  server.begin();
+}
+
+void setupLedFlash()
+{
+#if defined(LED_GPIO_NUM)
+  pinMode(LED_GPIO_NUM, OUTPUT);
+  digitalWrite(LED_GPIO_NUM, LOW);
+#endif
+}
+
 void setup() {
   Serial.begin(115200);
   Serial.setDebugOutput(true);
   Serial.println();
 
-  camera_config_t config;
+  camera_config_t config = {};
   config.ledc_channel = LEDC_CHANNEL_0;
   config.ledc_timer = LEDC_TIMER_0;
   config.pin_d0 = Y2_GPIO_NUM;
@@ -126,6 +203,7 @@ void setup() {
 }
 
 void loop() {
-  // Do nothing. Everything is done in another task by the web server
-  delay(10000);
+  // WebServer istekleri ana döngüde işlenir.
+  server.handleClient();
+  delay(2);
 }

@@ -16,7 +16,7 @@ void setup()
   Serial.println();
 
   
-  camera_config_t config;
+  camera_config_t config = {};
   config.ledc_channel = LEDC_CHANNEL_0;
   config.ledc_timer = LEDC_TIMER_0;
   config.pin_d0 = Y2_GPIO_NUM;
@@ -59,7 +59,8 @@ void setup()
   }
 
 
-  if(!SD_MMC.begin())
+  // AI-Thinker kartında SD kart 1-bit modda bağlıdır.
+  if(!SD_MMC.begin("/sdcard", true))
   {
     Serial.println("SD Kart baslatilamadi!");
     return;
@@ -92,9 +93,9 @@ void setup()
   else 
   {
     file.write(fb->buf, fb->len);
+    file.close();
     Serial.printf("Fotograf kaydedildi: %s\n", path.c_str());
   }
-  file.close();
   esp_camera_fb_return(fb);
 
   Serial.println("Uykuya geciliyor...");
